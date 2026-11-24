@@ -1,7 +1,6 @@
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:http/http.dart';
 import 'package:weather_app/bloc/weather/bloc/weather_bloc.dart';
 import 'package:weather_app/repository/models/weather_model.dart';
 
@@ -11,12 +10,21 @@ class WeatherScreen extends StatefulWidget {
   @override
   State<WeatherScreen> createState() => _WeatherScreenState();
 }
-late WeatherModal response;
+
 class _WeatherScreenState extends State<WeatherScreen> {
+
+  final List<Widget> hourlyItems = [
+    _hourlyItem("Now", true),
+    _hourlyItem("13:00", false),
+    _hourlyItem("15:00", false),
+    _hourlyItem("17:00", false),
+    _hourlyItem("17:58", true, sunset: true),
+  ];
+
   @override
   void initState() {
-    BlocProvider.of<WeatherBloc>(context).add(FetchWeatherEvent());
     super.initState();
+    context.read<WeatherBloc>().add(FetchWeatherEvent());
   }
 
   @override
@@ -24,217 +32,260 @@ class _WeatherScreenState extends State<WeatherScreen> {
     return Scaffold(
       body: BlocBuilder<WeatherBloc, WeatherState>(
         builder: (context, state) {
+
           if (state is WeatherLoading) {
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           }
+
           if (state is WeatherError) {
-            return Center(child: Text("ERROR"));
-          }
-          if (state is WeatherLoaded) {
-            response = BlocProvider.of<WeatherBloc>(context).weatherModal;
-          
-
-          return Container(
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color.fromARGB(255, 58, 143, 228),
-                  Color(0xff8eb9d8),
-                  Color(0xff3675b5),
-                  Color.fromARGB(255, 7, 44, 87),
-                ],
+            return const Center(
+              child: Text(
+                "Something went wrong!",
+                style: TextStyle(color: Colors.red),
               ),
-            ),
-            child: Stack(
-              children: [
-                // Background clouds
-                Positioned(
-                  top: 20,
-                  left: -40,
-                  right: -40,
-                  height: 250,
-                  child: CustomPaint(painter: CloudPainter()),
+            );
+          }
+
+          if (state is WeatherLoaded) {
+
+            final WeatherModal response = context
+                .read<WeatherBloc>()
+                .weatherModal;
+
+            final weatherName = response.weather?.isNotEmpty == true
+                ? response.weather!.first.main ?? "Unknown"
+                : "Unknown";
+
+            return Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color.fromARGB(255, 58, 143, 228),
+                    Color(0xff8eb9d8),
+                    Color(0xff3675b5),
+                    Color.fromARGB(255, 7, 44, 87),
+                  ],
                 ),
+              ),
 
-                SafeArea(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        // Header
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 35,
-                            vertical: 65,
-                          ),
-                          child: Row(
-                            children: [
-                                Text(
-                                  response.name ?? "unknown",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.bold,
+              child: Stack(
+                children: [
+
+                  Positioned(
+                    top: 20,
+                    left: -40,
+                    right: -40,
+                    height: 250,
+                    child: CustomPaint(painter: CloudPainter()),
+                  ),
+
+                  SafeArea(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+
+                          // Header
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 25,
+                              vertical: 40,
+                            ),
+                            child: Row(
+                              children: [
+
+                                Expanded(
+                                  child: Text(
+                                    response.name ?? "Unknown",
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              const Spacer(),
-                              const Icon(
-                                Icons.tune,
-                                color: Colors.white,
-                                size: 35,
-                              ),
-                              const SizedBox(width: 30),
-                              const Icon(
-                                Icons.more_vert,
-                                color: Colors.white,
-                                size: 30,
-                              ),
-                            ],
-                          ),
-                        ),
 
-                        const SizedBox(height: 10),
+                                const Icon(
+                                  Icons.tune,
+                                  color: Colors.white,
+                                  size: 30,
+                                ),
+
+                                const SizedBox(width: 20),
+
+                                const Icon(
+                                  Icons.more_vert,
+                                  color: Colors.white,
+                                  size: 30,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
 
                           Text(
-                            response.weather![0].main ?? 'unknown',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 34,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-
-                        const SizedBox(height: 5),
-
-                        const Text(
-                          "25 ~ 32°C  Feels like 36°C",
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "30",
-                              style: TextStyle(
-                                fontSize: 155,
-                                height: 1,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w300,
-                              ),
+                            weatherName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 34,
+                              fontWeight: FontWeight.w600,
                             ),
-                            Padding(
-                              padding: EdgeInsets.only(top: 15),
-                              child: Text(
-                                "*c",
+                          ),
+
+                          const SizedBox(height: 5),
+
+                          const Text(
+                            "25 ~ 32°C  Feels like 36°C",
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+
+                          // Temperature
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+
+                              const Text(
+                                "30",
                                 style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 145,
+                                  height: 1,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w300,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 35),
-                        SizedBox(
-                          height: 220,
-                          width: double.infinity,
-                          child: CustomPaint(painter: TemperaturePainter()),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 25),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              hourlyItem('now', true),
-                              hourlyItem("13:00", false),
-                              hourlyItem("15:00", false),
-                              hourlyItem("17:00", false),
-                              hourlyItem("17:58", true, sunset: true),
-                            ],
-                          ),
-                        ),
 
-                        const SizedBox(height: 30),
-
-                        const Icon(
-                          Icons.keyboard_arrow_down,
-                          color: Colors.white54,
-                          size: 35,
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 35),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 22,
-                            vertical: 15,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xff16477f).withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: Column(
-                            children: [
-                              dailyItem(
-                                "11/17",
-                                "Yesterday",
-                                "25",
-                                "31",
-                                faded: true,
+                              const Padding(
+                                padding: EdgeInsets.only(top: 15),
+                                child: Text(
+                                  "°C",
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 35,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
-                              dailyItem("11/18", "Today", "25", "32"),
-                              dailyItem("11/19", "Tomorrow", "24", "33"),
-                              dailyItem("11/20", "Fri", "24", "32"),
-                              dailyItem("11/21", "Sat", "24", "32"),
                             ],
                           ),
-                        ),
 
-                        const SizedBox(height: 30),
-                      ],
+                          const SizedBox(height: 25),
+
+                          SizedBox(
+                            height: 200,
+                            width: double.infinity,
+                            child: CustomPaint(painter: TemperaturePainter()),
+                          ),
+
+                          SizedBox(
+                            height: 75,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              itemCount: hourlyItems.length,
+                              itemBuilder: (context, index) {
+                                return Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 25),
+                                  child: hourlyItems[index],
+                                );
+                              },
+                            )
+                          ),
+
+                          const SizedBox(height: 25),
+
+                          const Icon(
+                            Icons.keyboard_arrow_down,
+                            color: Colors.white54,
+                            size: 35,
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          // Daily forecast
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 20),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 15,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xff16477f).withOpacity(0.35),
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+
+                            child: Column(
+                              children: [
+
+                                dailyItem(
+                                  "11/17",
+                                  "Yesterday",
+                                  "25",
+                                  "31",
+                                  faded: true,
+                                ),
+
+                                dailyItem("11/18", "Today", "25", "32"),
+
+                                dailyItem("11/19", "Tomorrow", "24", "33"),
+
+                                dailyItem("11/20", "Fri", "24", "32"),
+
+                                dailyItem("11/21", "Sat", "24", "32"),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 30),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          );
-          } else {
-            return SizedBox();
+                ],
+              ),
+            );
           }
+
+          return const SizedBox();
         },
       ),
     );
   }
 
-  Widget hourlyItem(String time, bool selected, {bool sunset = false}) {
+  // Hourly item
+  static Widget _hourlyItem(String time, bool selected, {bool sunset = false}) {
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
+
         Icon(
           sunset ? Icons.wb_twilight : Icons.cloud,
           color: sunset ? Colors.amber : Colors.white,
           size: 35,
         ),
-        SizedBox(height: 12),
+
+        const SizedBox(height: 12),
+
         Text(
           time,
           style: TextStyle(
             color: selected ? Colors.white : Colors.white60,
-            fontSize: 19,
+            fontSize: 17,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
       ],
     );
   }
+
 
   Widget dailyItem(
     String date,
@@ -244,49 +295,52 @@ class _WeatherScreenState extends State<WeatherScreen> {
     bool faded = false,
   }) {
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 13),
+      padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
         children: [
+
           Text(
             date,
             style: TextStyle(
               color: faded ? Colors.white38 : Colors.white,
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(width: 12),
+
+          const SizedBox(width: 10),
 
           Expanded(
             child: Text(
               day,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: faded ? Colors.white38 : Colors.white70,
-                fontSize: 19,
+                fontSize: 17,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
 
-          const Icon(Icons.cloud, color: Colors.white, size: 30),
+          const Icon(Icons.cloud, color: Colors.white, size: 27),
 
-          const SizedBox(width: 65),
+          const SizedBox(width: 20),
 
           Text(
             min,
             style: TextStyle(
               color: faded ? Colors.white38 : Colors.white60,
-              fontSize: 19,
+              fontSize: 17,
             ),
           ),
 
-          const SizedBox(width: 22),
+          const SizedBox(width: 15),
 
           Text(
             max,
             style: TextStyle(
               color: faded ? Colors.white38 : Colors.white,
-              fontSize: 19,
+              fontSize: 17,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -295,6 +349,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     );
   }
 }
+
 
 class CloudPainter extends CustomPainter {
   @override
@@ -367,7 +422,7 @@ class TemperaturePainter extends CustomPainter {
       );
     }
 
-    final point = Offset(size.width * 0.10, size.height * 0.67);
+    final point = Offset(size.width * 0.10, size.height * 0.62);
 
     canvas.drawCircle(point, 25, Paint()..color = Colors.white);
 
@@ -400,7 +455,7 @@ class TemperaturePainter extends CustomPainter {
         point.dy - textPainter.height / 2,
       ),
     );
-    final maxPoint = Offset(size.width * 0.31, size.height * 0.36);
+    final maxPoint = Offset(size.width * 0.31, size.height * 0.35);
 
     canvas.drawCircle(maxPoint, 7, Paint()..color = const Color(0xffff755f));
 
