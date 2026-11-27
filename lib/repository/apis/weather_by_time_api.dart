@@ -9,12 +9,31 @@ class Weather_by_time_Api {
   ApiClient apiClient = ApiClient();
 
   Future<WeatherByTimeModel> getWeather() async {
-    String trendingpath =
-        'https://open-weather13.p.rapidapi.com/fivedaysforcast?latitude=40.730610&longitude=-73.935242&lang=EN';
 
-    var body = {};
-    Response response = await apiClient.invokeAPI(trendingpath, 'GET', body);
-    print(response);
-    return WeatherByTimeModel.fromJson(jsonDecode(response.body));
+  String trendingpath =
+      'https://open-weather13.p.rapidapi.com/fivedaysforcast?latitude=40.730610&longitude=-73.935242&lang=EN';
+
+  var body = {};
+
+  Response response =
+      await apiClient.invokeAPI(trendingpath, 'GET', body);
+
+  print("STATUS CODE: ${response.statusCode}");
+  print("RESPONSE BODY: ${response.body}");
+
+  try {
+    final jsonData = jsonDecode(response.body);
+
+    print("JSON DECODE SUCCESS");
+
+    return WeatherByTimeModel.fromJson(jsonData);
+
+  } catch (e, stackTrace) {
+
+    print("JSON PARSING ERROR: $e");
+    print(stackTrace);
+
+    rethrow;
   }
+}
 }

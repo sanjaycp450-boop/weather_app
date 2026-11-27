@@ -1,7 +1,11 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:weather_app/bloc/weather/bloc/weather_bloc.dart';
+import 'package:weather_app/bloc/weather_by_time/bloc/weather_by_time_dart_bloc.dart';
+import 'package:weather_app/repository/models/weather_by_time.dart';
+import 'package:intl/intl.dart';
+
+
 import 'package:weather_app/repository/models/weather_model.dart';
 
 class WeatherScreen extends StatefulWidget {
@@ -13,26 +17,43 @@ class WeatherScreen extends StatefulWidget {
 
 class _WeatherScreenState extends State<WeatherScreen> {
 
-  final List<Widget> hourlyItems = [
-    _hourlyItem("Now", true),
-    _hourlyItem("13:00", false),
-    _hourlyItem("15:00", false),
-    _hourlyItem("17:00", false),
-    _hourlyItem("17:58", true, sunset: true),
-  ];
 
   @override
   void initState() {
     super.initState();
     context.read<WeatherBloc>().add(FetchWeatherEvent());
+    context.read<WeatherByTimeDartBloc>().add(FetchWeatherByTimeEvent());
   }
 
   @override
   Widget build(BuildContext context) {
+
+String formatTime(String? dateTime) {
+  if (dateTime == null || dateTime.isEmpty) return '';
+
+  DateTime date = DateTime.parse(dateTime);
+  return DateFormat('HH:mm ').format(date);
+}
+
+
+List<ForecastEntry> getTodayForecast(List<ForecastEntry>? forecastList) {
+  if (forecastList == null) return [];
+
+  final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+  return forecastList.where((item) {
+    if (item.dtTxt == null) return false;
+
+    final forecastDate = DateFormat('yyyy-MM-dd')
+        .format(DateTime.parse(item.dtTxt!));
+
+    return forecastDate == today;
+  }).toList();
+}
+
     return Scaffold(
       body: BlocBuilder<WeatherBloc, WeatherState>(
         builder: (context, state) {
-
           if (state is WeatherLoading) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -47,7 +68,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
           }
 
           if (state is WeatherLoaded) {
-
             final WeatherModal response = context
                 .read<WeatherBloc>()
                 .weatherModal;
@@ -73,7 +93,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
               child: Stack(
                 children: [
-
                   Positioned(
                     top: 20,
                     left: -40,
@@ -86,7 +105,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
-
                           // Header
                           Padding(
                             padding: const EdgeInsets.symmetric(
@@ -95,7 +113,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
                             ),
                             child: Row(
                               children: [
-
                                 Expanded(
                                   child: Text(
                                     response.name ?? "Unknown",
@@ -152,7 +169,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-
                               const Text(
                                 "30",
                                 style: TextStyle(
@@ -186,18 +202,58 @@ class _WeatherScreenState extends State<WeatherScreen> {
                           ),
 
                           SizedBox(
-                            height: 75,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              padding: EdgeInsets.symmetric(horizontal: 10),
-                              itemCount: hourlyItems.length,
-                              itemBuilder: (context, index) {
-                                return Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 25),
-                                  child: hourlyItems[index],
-                                );
-                              },
-                            )
+                            height: 100,
+                            child:
+                                BlocBuilder<
+                                  WeatherByTimeDartBloc,
+                                  WeatherByTimeDartState
+                                >(
+                                  builder: (context, state) {
+                                    if (state is WeatherByTimeDartLoading) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(),
+                                      );
+                                    }
+
+                                    if (state is WeatherByTimeDartError) {
+                                      return const Center(
+                                        child: Text(
+                                          "Something went wrong!",
+                                          style: TextStyle(color: Colors.red),
+                                        ),
+                                      );
+                                    }
+
+                                    if (state is WeatherByTimeDartLoaded) {
+                                      final response = context
+                                          .read<WeatherByTimeDartBloc>()
+                                          .weatherByTime;
+
+                                      final data = response.list ?? [];
+                                      final todayForecast = getTodayForecast(data);
+                                      
+
+                                      return ListView.builder(
+                                        scrollDirection: Axis.horizontal,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                        ),
+                                        itemCount: todayForecast.length,
+                                        itemBuilder: (context, index) {
+                                           final item = todayForecast[index];
+                                          return Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 25,
+                                            ),
+                                            child: _hourlyItem(formatTime(item.dtTxt??''),item.weather![0].description??'',false,weatherIcon: item.weather![0].icon ??'')
+                                          );
+                                        },
+                                      );
+                                    }
+
+                                    return const SizedBox.shrink();
+                                  },
+                                ),
                           ),
 
                           const SizedBox(height: 25),
@@ -224,7 +280,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
                             child: Column(
                               children: [
-
                                 dailyItem(
                                   "11/17",
                                   "Yesterday",
@@ -261,30 +316,56 @@ class _WeatherScreenState extends State<WeatherScreen> {
   }
 
   // Hourly item
-  static Widget _hourlyItem(String time, bool selected, {bool sunset = false}) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
+ 
+static Widget _hourlyItem(
+  String time,
+  String type,
+  bool selected, {
+  required String weatherIcon,
+}) {
+  return Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Image.network(
+        'https://openweathermap.org/img/wn/$weatherIcon@2x.png',
+        width: 50,
+        height: 50,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.cloud,
+            color: Colors.white,
+            size: 35,
+          );
+        },
+      ),
+    
 
-        Icon(
-          sunset ? Icons.wb_twilight : Icons.cloud,
-          color: sunset ? Colors.amber : Colors.white,
-          size: 35,
+      Text(
+        type,
+        style: TextStyle(
+          color:  Colors.white ,
+          fontSize: 10,
+          fontWeight: selected
+              ? FontWeight.w600
+              : FontWeight.normal,
         ),
+      ),
 
-        const SizedBox(height: 12),
+      const SizedBox(height: 6),
 
-        Text(
-          time,
-          style: TextStyle(
-            color: selected ? Colors.white : Colors.white60,
-            fontSize: 17,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-          ),
+      Text(
+        time,
+        style: TextStyle(
+          color:  Colors.white ,
+          fontSize: 17,
+          fontWeight: selected
+              ? FontWeight.w600
+              : FontWeight.normal,
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
+}
 
 
   Widget dailyItem(
@@ -298,7 +379,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
       padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
         children: [
-
           Text(
             date,
             style: TextStyle(
@@ -349,7 +429,6 @@ class _WeatherScreenState extends State<WeatherScreen> {
     );
   }
 }
-
 
 class CloudPainter extends CustomPainter {
   @override
@@ -444,7 +523,7 @@ class TemperaturePainter extends CustomPainter {
           fontWeight: FontWeight.w500,
         ),
       ),
-      textDirection: TextDirection.ltr,
+      // textDirection: TextDirection.ltr,
     );
 
     textPainter.layout();
@@ -464,7 +543,7 @@ class TemperaturePainter extends CustomPainter {
         text: "32",
         style: TextStyle(color: Color(0xffff8a78), fontSize: 23),
       ),
-      textDirection: TextDirection.ltr,
+      // textDirection: TextDirection.ltr,
     );
 
     maxText.layout();
